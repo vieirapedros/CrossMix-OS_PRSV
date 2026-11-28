@@ -493,7 +493,7 @@ Everything below is read from the running system, nothing is hardcoded per model
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Horizontal input flipped in games, fine in the calibration screen | the pad frame reports left/right the other way round (depends on the unit's pad revision), so the analog axis (`ABS_X`) is mirrored while the calibration screen — which only proves the range — still looks right | **System Tools → CONTROLS → Analog Sticks → Direction test**, then **Enable mirror fix** (a reversible swap of RetroArch's `input_player1_*_x_*_axis` bindings) |
+| Horizontal input flipped in games, fine in the calibration screen | the pad frame reports left/right the other way round (depends on the unit's pad revision), so the analog axis (`ABS_X`) is mirrored while the calibration screen — which only proves the range — still looks right | Fixed in the daemon since 2026-11-28 (`System/resources/tsp_inputd`): the X axis of both sticks is negated at the source, so the menus, System Tools and games all see the right direction. Install the current daemon and reboot. Only on an older daemon: **Direction test**, then **Enable mirror fix** (RetroArch only). Do not combine the mirror fix with the current daemon: the value would be inverted twice |
 | One half of a stick does nothing | calibration whose `min`/`max` no longer bracket `zero` — e.g. a `joypad.config` restored from another device or an older firmware | Same menu → **Clear calibration (recalibrate)**, then Settings → System → Calibrate Joystick |
 | Pad buttons/d-pad wrong after moving the SD card between devices | the installed daemon is the old TG5040-only build (or the wrong build for this SoC) | automatic at boot; manual: **Analog Sticks → Reinstall input daemon** or `inputd_switcher.sh verify` |
 | Mirror fix “on” in the menu but games are mirrored again | an OS update, a firmware-settings restore or a RetroArch config reset rewrote `retroarch.cfg` | **Re-apply mirror fix** in the same menu (the boot check usually does it first) |
@@ -561,7 +561,7 @@ Best pack folders must not contain spaces — the on-device name comes from the 
 | **No sound** | Check volume buttons, Settings → Sound |
 | **Wi-Fi won't connect** | Toggle Wi-Fi, reboot, check 2.4GHz network |
 | **Slow performance** | Use Performance Profiles, check game compatibility |
-| **Analog stick left/right flipped in games** | System Tools → CONTROLS → Analog Sticks → **Direction test**, then **Enable mirror fix** |
+| **Analog stick left/right flipped** | Install the current `tsp_inputd` (Smart Pro), copy it to `System/resources` and `trimui/app`, then reboot. Older daemons: see Analog sticks |
 | **Half of a stick dead / stick drifts** | Same menu → **Clear calibration**, then recalibrate (Settings → System → Calibrate Joystick) |
 | **Device won't boot** | Remove SD card → reformat FAT32 → re-extract archive |
 

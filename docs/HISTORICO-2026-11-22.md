@@ -60,13 +60,15 @@ Branch das duas anteriores + este documento + os arquivos entregues em `releases
 | `JukaMix-fixes-sdcard.zip` | Extrair na raiz do cartão: substitui os 10 arquivos corrigidos. |
 | `romm-library.patch` | Patch git do commit `272c5cff` (`git am`). |
 | `RetroArch-probe-sdcard.zip` | **Substituído pelo `RetroArch-fix-sdcard.zip`.** Primeira versão da sonda (troca `Apps/RetroArch/launch.sh` e acrescenta `ra_probe.sh`). Guardado só para registro. |
-| `RetroArch-fix-sdcard.zip` | Extrair na raiz do cartão (5 arquivos): daemon de entrada sem o anúncio de vibração (`trimui/app/trimui_inputd`, `System/resources/tsp_inputd` e `tsps_inputd`), sonda corrigida (`ra_probe.sh`) e `Apps/RetroArch/launch.sh`. Seção 8. |
+| `RetroArch-fix-sdcard.zip` | Extrair na raiz do cartão (5 arquivos): daemon de entrada sem o anúncio de vibração e com o eixo X dos analógicos corrigido no daemon (versão de 2026-11-28, substitui a anterior) (`trimui/app/trimui_inputd`, `System/resources/tsp_inputd` e `tsps_inputd`), sonda corrigida (`ra_probe.sh`) e `Apps/RetroArch/launch.sh`. Seção 8. |
 | `romm-library-text.patch` | Patch git do commit da seção 10 (texto das telas de download e aviso), `git am` depois dos anteriores. |
 | `romm-library-delete.patch` | Patch git do commit da seção 11 (opção "Excluir do cartão SD"), `git am` depois do anterior. |
 | `romm-library-ui.patch` | Patch git do commit da seção 12 (avisos e confirmações pelo `selector`, progresso em uma linha, calibração dos acentos), `git am` depois do anterior. |
 | `jukamix-fixes.patch` | Patch git do commit `d0d8ff90` (`git am`, depois do anterior). |
 | `retroarch-fix.patch` | Patch git (com `--binary`) do commit da correção do RetroArch (seção 8), `git am` depois dos anteriores. |
 | `jukamix-romm-and-fixes.bundle` | Bundle git com todos os commits desde o JukaMix até o `83fcda45` (ref `HEAD`; requer `d5102fab`). **Regerado em 2026-11-25** (antes parava em `1741df2e`, sem os commits da RomM Library). Não contém o commit que adiciona esta versão do bundle. |
+| `AnalogSticks-sdcard.zip` | Extrair na raiz do cartão (6 arquivos): daemon corrigido (`System/resources/tsp_inputd` e `tsps_inputd`, `trimui/app/trimui_inputd`), menu Analog Sticks (`Apps/SystemTools/Menu/CONTROLS/`), `System/usr/trimui/scripts/stick_diag.sh` e o ícone `Apps/Reboot/icon.png`. Reiniciar depois. |
+| `analog-sticks-daemon.patch`, `analog-sticks-menu.patch`, `reboot-icon.patch`, `analog-sticks-docs.patch` | Patches git dos commits de 2026-11-28, `git am` depois dos anteriores. |
 | `SHA256SUMS.txt` | Hashes para conferir a integridade (`sha256sum -c SHA256SUMS.txt`). |
 
 `RomMLibrary-sdcard.zip` e `JukaMix-fixes-sdcard.zip` são independentes entre si; `RetroArch-fix-sdcard.zip` substitui o `RetroArch-probe-sdcard.zip`. Patches e bundle servem só para o git; não vão ao cartão.
@@ -376,3 +378,20 @@ conferidos). O mock do `selector` registra os bytes (`sel.raw`) e trata um menu 
 **Limites:** nada disso foi rodado no aparelho: só `dash` e `mawk` aqui, não o `ash`/`awk` do BusyBox. A
 largura é uma estimativa conservadora com a fonte do tema (no Brick, 900 px é um palpite). Se alguma tela
 ainda sair torta, uma foto diz se é largura, fonte ou codificação.
+
+## 13. Analógicos: correção no daemon e menus com selector (2026-11-28)
+
+**Estado final:** o eixo X dos dois analógicos sai invertido do daemon. Isso afetava os menus, o System Tools e os jogos. O espelhamento no RetroArch corrigia só os jogos, e o teste de direção desfazia o ajuste manual quando era aplicado.
+
+- **Causa do menu que não abria:** o `shellect.sh` não exibe nada quando o frontend executa o script. O `selector`, usado pelos menus do RomM, abriu o menu logo depois da troca. Essa é a explicação mais provável, mas não foi confirmada por um teste isolado.
+- **Correção:** `scripts/inputd-invert-stick-x.py` troca 12 instruções do X dentro de `trimui_poll_thread_left` e `trimui_poll_thread_right`. A função `pk_frame_to_axis_x` existe no binário, mas nada a chama. Em cada ramo, a subtração vira `zero - raw` e o limite do clamp troca de sinal (`+32760` com `le` por `-32760` com `ge`). O resultado é exatamente o negativo do original, com o mesmo clamp. Magnitude, deadzone, Y, gatilhos e d-pad não mudam.
+- **Verificação:** a aritmética foi simulada em float32 com os limites de calibração do aparelho para os 65 536 valores brutos. Não houve divergência em nenhum deles. A saída fica dentro de ±32760.
+- **Testes:** `stick_diag_test.sh` 79/0, `jukamix_fixes_test.sh` 35/0, `repo_hygiene_test.sh` 8/0, `inputd_noff_test.sh` 24/0. `inputd_switcher_test.sh` falha em "crossmix.json is updated (POLLING RATE 8ms)", e a mesma falha ocorre no commit anterior, `cfdb0b06`, então não vem desta mudança.
+- **Menus:** o menu do Analog Sticks e as confirmações do `stick_diag` usam o `selector`. O relatório vai para o log, sem tela. Cada passo do menu grava uma linha `menu: ...`, para mostrar até onde ele chegou. As telas do teste ficaram em uma linha, porque o `infoscreen` mostra `\n` como caixa.
+- **Ícone:** `Apps/Reboot/icon.png`. O `config.json` do Reboot apontava para esse arquivo, que não existia.
+
+**Pendências conhecidas (não afetam o analógico):**
+- O teste de direção marca o d-pad como invertido. A amostra do lado direito veio vazia, e a regra trata amostra vazia como invertida. O d-pad estava certo.
+- O teste gravou o analógico direito no RetroArch como índice 2, embora tenha medido o código 3. Se um jogo responder ao eixo errado no analógico direito, esse índice é o suspeito.
+
+**Instalação:** copie o `tsp_inputd` novo para `System/resources/tsp_inputd` e para `trimui/app/trimui_inputd` no cartão, e reinicie. Não use "Enable mirror fix" com esse daemon. Para voltar, use o `tsp_inputd` anterior, que está no commit `cfdb0b06`.
