@@ -1,0 +1,265 @@
+From d2480698071ab5af514dbaad3fbacd6280859893 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 18:52:54 -0300
+Subject: [PATCH] Analog Sticks menu: use selector and keep the report in the
+ log
+
+shellect.sh printed nothing when the frontend launched these scripts, so the menu
+never opened on the device. The menus and the yes/no questions of stick_diag now use
+selector, the program the RomM menus already use. The menu no longer shows the report
+on screen: it is written to Apps/SystemTools/Logs, and each menu step adds one line
+("menu: ..."). Reinstall shows a one-line result instead of text_viewer.
+
+stick_diag: the calibration screens and the direction-test prompts are one line each
+(infoscreen draws a newline as a box). The side picker lists the recommended stick
+first, so a quick A press never inverts both.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01RhMAqBm84PVkwcVFZvG6f2
+---
+ .../Analog Sticks - Diagnose & Fix.sh         | 113 ++++++++++--------
+ System/usr/trimui/scripts/stick_diag.sh       |  29 +++--
+ 2 files changed, 76 insertions(+), 66 deletions(-)
+
+diff --git a/Apps/SystemTools/Menu/CONTROLS/Analog Sticks - Diagnose & Fix.sh b/Apps/SystemTools/Menu/CONTROLS/Analog Sticks - Diagnose & Fix.sh
+index 8278e476..35b675d6 100644
+--- a/Apps/SystemTools/Menu/CONTROLS/Analog Sticks - Diagnose & Fix.sh	
++++ b/Apps/SystemTools/Menu/CONTROLS/Analog Sticks - Diagnose & Fix.sh	
+@@ -16,97 +16,108 @@
+ #     whole pad report wrong buttons and directions
+ #   * calibration reset - archive the calibration files and recalibrate
+ #
+-# The Brick has no analog sticks: the menu then only shows the report and the
+-# input daemon check.
++# The full report is written to the Analog Sticks log (Apps/SystemTools/Logs),
++# not shown on screen, so the menu opens straight away. Menus use selector, the
++# same program the RomM app uses. The Brick has no analog sticks: the menu then
++# only offers the input daemon check.
+ 
+ PATH="/mnt/SDCARD/System/bin:/mnt/SDCARD/System/usr/trimui/scripts:$PATH"
+ export LD_LIBRARY_PATH="/mnt/SDCARD/System/lib:/usr/trimui/lib:$LD_LIBRARY_PATH"
+ 
+ STICK="/mnt/SDCARD/System/usr/trimui/scripts/stick_diag.sh"
+-SHELLECT="/mnt/SDCARD/System/usr/trimui/scripts/shellect.sh"
+-REPORT="/tmp/stick_report.txt"
++SELECTOR="/mnt/SDCARD/System/bin/selector"
++LOG="/mnt/SDCARD/Apps/SystemTools/Logs/Analog Sticks.log"
+ 
+ if [ ! -x "$STICK" ]; then
+     infoscreen.sh -m "stick_diag.sh not found." -c red -t 2
+     exit 1
+ fi
+ 
+-# Everything the tool prints goes to a file the on-screen viewer can show.
+-show_report() { # title file
+-    if [ -x /mnt/SDCARD/System/bin/text_viewer ]; then
+-        /mnt/SDCARD/System/bin/text_viewer -t "$1" -s "cat \"$2\""
+-    else
+-        cat "$2"
+-        printf '\nPress A to continue...'
+-        read -r -n 1 -s -t 20 dummy
++# One line in the Analog Sticks log per menu step, so a menu that does not open
++# still leaves a trace of how far it got.
++mlog() {
++    mkdir -p "$(dirname "$LOG")" 2>/dev/null
++    printf '%s\n' "menu: $*" >>"$LOG" 2>/dev/null
++}
++
++# pick "title" item... -> prints the chosen item; nothing when cancelled
++pick() {
++    _pt=$1
++    shift
++    if [ ! -f "$SELECTOR" ]; then
++        mlog "selector not found"
++        return 0
+     fi
++    "$SELECTOR" -t "$_pt" -c "$@" 2>/dev/null | sed -n 's/^.*You selected: //p' | head -n 1
+ }
+ 
+-"$STICK" -q report >"$REPORT" 2>&1
++# The input daemon's output goes to the log; the screen gets one short line.
++done_screen() {
++    infoscreen.sh -m "Input daemon checked. Details in the Analog Sticks log." -t 3
++}
++
++# The report goes to the log only; the menu title carries the state.
++"$STICK" -q report >/dev/null 2>&1
+ state=$("$STICK" -q status | tr -d '\r')
+ flip=$("$STICK" -q flip 2>/dev/null | head -n 1 | sed 's/.*: //')
+ sides=$("$STICK" -q sides 2>/dev/null | tr -d '\r')
+-
+-show_report "Analog sticks - $state" "$REPORT"
++mlog "opened: state=$state mirror=$flip sticks=${sides:-none}"
+ 
+ if [ -z "$sides" ]; then
+     # No analog sticks on this device (Brick): nothing to test, flip or reset.
+     # The input daemon can still be the wrong one for this device, so offer that.
+-    if [ -x "$SHELLECT" ]; then
+-        choice=$(printf 'Nothing\nReinstall the input daemon for this device\n' |
+-            "$SHELLECT" -t "Analog sticks: no sticks on this device" -b "The report above shows which daemon is installed.")
+-        case "$choice" in
+-        *"Reinstall"*)
+-            "$STICK" -q verify >"$REPORT" 2>&1
+-            show_report "Input daemon" "$REPORT"
+-            ;;
+-        *) echo "Nothing to do." ;;
+-        esac
+-    else
+-        infoscreen.sh -m "This device has no analog sticks." -t 3
+-    fi
++    choice=$(pick "Analog sticks: no sticks here ($state)" "Nothing" "Reinstall the input daemon for this device")
++    mlog "choice: ${choice:-cancelled}"
++    case "$choice" in
++    Reinstall*)
++        "$STICK" -q verify >/dev/null 2>&1
++        done_screen
++        ;;
++    esac
+     exit 0
+ fi
+ 
+-if [ ! -x "$SHELLECT" ]; then
+-    echo "shellect.sh not found, nothing to do."
+-    exit 1
+-fi
+-
+-choice=$(printf 'Nothing\n1. Direction test\n2. Enable mirror fix (games)\n3. Re-apply mirror fix (after an update)\n4. Undo mirror fix\n5. Reinstall input daemon for this device\n6. Clear calibration (recalibrate)\n' |
+-    "$SHELLECT" -t "Analog sticks: $state | mirror fix: $flip" -b "The direction test shows which layer mirrors the stick.")
++choice=$(pick "Analog sticks: $state | mirror fix: $flip" \
++    "Nothing" \
++    "1. Direction test" \
++    "2. Enable mirror fix (games)" \
++    "3. Re-apply mirror fix (after an update)" \
++    "4. Undo mirror fix" \
++    "5. Reinstall input daemon for this device" \
++    "6. Clear calibration (recalibrate)")
++mlog "choice: ${choice:-cancelled}"
+ 
+ case "$choice" in
+-*"Direction test")
++"1. Direction test")
+     # 3 seconds per step: the user has to follow the on-screen prompts.
+     "$STICK" test 3
+     ;;
+-*"Enable mirror fix")
++"2. Enable mirror fix (games)")
+     # Inverting a stick that is already correct breaks it, so ask which one.
+-    options="Left stick (recommended)\n"
+-    [ "$sides" = "lr" ] && options="Both sticks\nRight stick\nLeft stick (recommended)\n"
++    # The recommended stick is listed first, so a quick A press never inverts both.
+     case "$sides" in
+-    r) options="Right stick\n" ;;
++    lr) side=$(pick "Which stick moves the wrong way?" "Left stick (recommended)" "Right stick" "Both sticks") ;;
++    r) side=$(pick "Which stick moves the wrong way?" "Right stick") ;;
++    *) side=$(pick "Which stick moves the wrong way?" "Left stick (recommended)") ;;
+     esac
+-    side=$(printf '%b' "$options" |
+-        "$SHELLECT" -t "Which stick moves the wrong way?" -b "Say both only when both sticks are mirrored.")
++    mlog "mirror fix side: ${side:-cancelled}"
+     case "$side" in
+-    *Both*) "$STICK" flip on both ;;
+-    *Right*) "$STICK" flip on r ;;
+-    *) "$STICK" flip on l ;;
++    Both*) "$STICK" flip on both ;;
++    Right*) "$STICK" flip on r ;;
++    Left*) "$STICK" flip on l ;;
+     esac
+     ;;
+-*"Re-apply mirror fix")
++"3. Re-apply mirror fix (after an update)")
+     "$STICK" flip reapply
+     ;;
+-*"Undo mirror fix")
++"4. Undo mirror fix")
+     "$STICK" flip off
+     ;;
+-*"Reinstall input daemon")
+-    "$STICK" -q verify >"$REPORT" 2>&1
+-    show_report "Input daemon" "$REPORT"
++"5. Reinstall input daemon for this device")
++    "$STICK" -q verify >/dev/null 2>&1
++    done_screen
+     ;;
+-*"Clear calibration")
++"6. Clear calibration (recalibrate)")
+     "$STICK" reset
+     ;;
+ *)
+diff --git a/System/usr/trimui/scripts/stick_diag.sh b/System/usr/trimui/scripts/stick_diag.sh
+index 35510fbd..42a90db0 100644
+--- a/System/usr/trimui/scripts/stick_diag.sh
++++ b/System/usr/trimui/scripts/stick_diag.sh
+@@ -115,6 +115,15 @@ info_screen() {
+     [ -x "$SCRIPTS_DIR/infoscreen.sh" ] && "$SCRIPTS_DIR/infoscreen.sh" "$@"
+     return 0
+ }
++# Questions go through selector (the menu the RomM app uses), not shellect.sh:
++# shellect printed nothing when the frontend ran these scripts, so no question
++# ever showed. Prints the chosen item; nothing when cancelled or selector is missing.
++pick() { # title item...
++    _pt=$1
++    shift
++    [ -f "$SDCARD/System/bin/selector" ] || return 0
++    "$SDCARD/System/bin/selector" -t "$_pt" -c "$@" 2>/dev/null | sed -n 's/^.*You selected: //p' | head -n 1
++}
+ 
+ device_code() {
+     if [ -r "$ETC/trimui_device.txt" ]; then
+@@ -893,7 +902,7 @@ cmd_flip_on() { # [l|r|both|lr]
+         return 0
+     fi
+     say "Start a game through RetroArch; if the direction is now correct, keep it."
+-    info_screen -m "Horizontal axis inverted for RetroArch.\nRevert any time from System Tools > CONTROLS." -t 3
++    info_screen -m "Horizontal axis inverted for RetroArch. Revert in System Tools > CONTROLS." -t 3
+     return 0
+ }
+ 
+@@ -1260,7 +1269,7 @@ stick_test() { # side seconds
+     hc=$(stick_h_codes "$side")
+     vc=$(stick_v_codes "$side")
+ 
+-    info_screen -m "Analog stick test\nHold the $name stick fully LEFT" -t "$step"
++    info_screen -m "Analog stick test: hold the $name stick fully LEFT" -t "$step"
+     hl_list=$(sample_codes "$hc" "$step")
+     info_screen -m "Now hold the $name stick fully RIGHT" -t "$step"
+     hr_list=$(sample_codes "$hc" "$step")
+@@ -1378,12 +1387,7 @@ cmd_test() { # [seconds-per-step]
+         say "    every game behind the daemon sees it reversed - while the firmware"
+         say "    calibration screen, which only proves the range, still looks fine."
+         if [ "$ASSUME_YES" -ne 1 ]; then
+-            answer=""
+-            if [ -x "$SCRIPTS_DIR/shellect.sh" ]; then
+-                answer=$(printf 'No\nYes\n' | "$SCRIPTS_DIR/shellect.sh" \
+-                    -t "Invert the horizontal axis for RetroArch games?" \
+-                    -b "Reversible - System Tools > CONTROLS > Analog sticks > Undo mirror fix." 2>/dev/null)
+-            fi
++            answer=$(pick "Invert horizontal axis for RetroArch? Undo in CONTROLS." No Yes)
+             case "$answer" in
+             Yes*)
+                 # Apply per stick with the code it really reports, so pads that
+@@ -1490,12 +1494,7 @@ cmd_reset() {
+         return 0
+     fi
+     if [ "$ASSUME_YES" -ne 1 ]; then
+-        answer=""
+-        if [ -x "$SCRIPTS_DIR/shellect.sh" ]; then
+-            answer=$(printf 'No\nYes\n' | "$SCRIPTS_DIR/shellect.sh" \
+-                -t "Clear the analog stick calibration?" \
+-                -b "Then recalibrate in Settings > System > Calibrate Joystick." 2>/dev/null)
+-        fi
++        answer=$(pick "Clear analog stick calibration? Recalibrate after." No Yes)
+         case "$answer" in
+         Yes*) : ;;
+         *)
+@@ -1514,7 +1513,7 @@ cmd_reset() {
+         logline "This daemon build has no cal_update trigger - reboot after recalibrating."
+     fi
+     logline "Done. Recalibrate the sticks (Settings > System > Calibrate Joystick)."
+-    info_screen -m "Analog stick calibration cleared.\nRecalibrate in Settings > System > Calibrate Joystick,\nthen reboot." -t 4
++    info_screen -m "Calibration cleared. Recalibrate in Settings, then reboot." -t 4
+     return 0
+ }
+ 
+-- 
+2.43.0
+

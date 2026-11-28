@@ -1,0 +1,222 @@
+From c0feb3c3a6515a43e241c72b8f668e952be8cc56 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 18:52:53 -0300
+Subject: [PATCH] Mirror the analog X axis in the TG5040 input daemon
+
+On the Smart Pro both sticks report left/right reversed (ABS_X of the left stick,
+ABS_RX of the right one). The daemon passed the value on, so the menus, System Tools
+and every emulator saw it reversed, and the RetroArch swap only fixed games.
+
+The X conversion is inlined in trimui_poll_thread_left and trimui_poll_thread_right.
+Each has a raw-above-zero and a raw-below-zero branch; the patch swaps the subtraction
+(zero - raw) and the clamp of each branch (+32760 with le <-> -32760 with ge), so the
+output is the exact negation with the same clamp. Magnitude, deadzone, Y, the triggers
+and the D-pad are unchanged. Twelve instructions change.
+
+scripts/inputd-invert-stick-x.py applies and checks the patch (original | patched |
+unknown). The tsp and tsps builds stay the same file. The card copy in trimui/app is
+updated to match. Reported working on the Smart Pro after a reboot.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01RhMAqBm84PVkwcVFZvG6f2
+---
+ System/resources/tsp_inputd      | Bin 41144 -> 41144 bytes
+ System/resources/tsps_inputd     | Bin 41144 -> 41144 bytes
+ scripts/inputd-invert-stick-x.py | 151 +++++++++++++++++++++++++++++++
+ trimui/app/trimui_inputd         | Bin 41144 -> 41144 bytes
+ 4 files changed, 151 insertions(+)
+ create mode 100644 scripts/inputd-invert-stick-x.py
+
+diff --git a/System/resources/tsp_inputd b/System/resources/tsp_inputd
+index 7e44c3343c4651bebc059678f8bbb73320c838e3..eec0542b7a3389d268168aa20fd14daea3b72bb2 100644
+GIT binary patch
+delta 73
+zcmdmSkZH$3rVSznYzr9}y&F{~rx_}3wlPp)gzz;cOBpC_?l4SXWqZKD0FuwMP}(eD
+T9>ECVYfOG;rnGs2g+>MdO$8Rg
+
+delta 73
+zcmdmSkZH$3rVSznY>Eu5-i<1g(+rh1+Zd=YLiie!r3{odcNiwHvN15QgXHrplr{^P
+TM=(P88k66dDQ%u$p^*Uq@Prf>
+
+diff --git a/System/resources/tsps_inputd b/System/resources/tsps_inputd
+index 7e44c3343c4651bebc059678f8bbb73320c838e3..eec0542b7a3389d268168aa20fd14daea3b72bb2 100644
+GIT binary patch
+delta 73
+zcmdmSkZH$3rVSznYzr9}y&F{~rx_}3wlPp)gzz;cOBpC_?l4SXWqZKD0FuwMP}(eD
+T9>ECVYfOG;rnGs2g+>MdO$8Rg
+
+delta 73
+zcmdmSkZH$3rVSznY>Eu5-i<1g(+rh1+Zd=YLiie!r3{odcNiwHvN15QgXHrplr{^P
+TM=(P88k66dDQ%u$p^*Uq@Prf>
+
+diff --git a/scripts/inputd-invert-stick-x.py b/scripts/inputd-invert-stick-x.py
+new file mode 100644
+index 00000000..162147e4
+--- /dev/null
++++ b/scripts/inputd-invert-stick-x.py
+@@ -0,0 +1,151 @@
++#!/usr/bin/env python3
++"""Mirror the horizontal (X) axis of both analog sticks in a JukaMix trimui_inputd (aarch64).
++
++Why
++---
++On the Trimui Smart Pro (TG5040) the pad frame reports left/right the other way round for
++both sticks: pushing left gives a positive ABS_X (0) and right gives a negative one, while
++up/down and the D-pad are right. The daemon passes the value on unchanged, so every reader
++of the TRIMUI Player1 device sees it reversed: the frontend and System Tools menus, the
++RomM selector and every emulator. Calibration cannot fix it (the sign of the output is the
++sign of raw - zero), so the sign has to change in the daemon.
++
++What it changes
++---------------
++The X conversion is inlined in trimui_poll_thread_right (right stick, ABS_RX) and
++trimui_poll_thread_left (left stick, ABS_X). Each has two branches: raw above zero scales
++by the positive side, raw below zero by the negative side. For each branch the patch
++
++  * swaps the subtraction operands:      raw - zero   ->  zero - raw
++  * swaps the clamp limit and condition: +32760 with `le`  <->  -32760 with `ge`
++
++so the output is exactly the negated original, clamped the same way. The magnitude (used
++for the deadzone and for the change threshold) is taken with `cneg` after the clamp and is
++unchanged. The Y axes, the triggers, the D-pad and the calibration reader are not touched.
++
++Twelve 32-bit instructions change, nothing else in the file.
++
++Usage
++-----
++  inputd-invert-stick-x.py --check FILE            prints original | patched | unknown
++  inputd-invert-stick-x.py FILE -o OUT             writes the patched copy (FILE is not touched)
++
++Exit status: 0 on success (also when already patched), 1 when the file is not the build
++this script knows how to patch (nothing is written in that case).
++
++Not verified on a device when written: check the sticks in the menus and in a game after
++installing, and keep the original file to put back if anything else misbehaves.
++"""
++import argparse
++import hashlib
++import struct
++import sys
++
++# (address, original word, patched word, what the instruction does)
++SITES = (
++    # trimui_poll_thread_right, X of the right stick (ABS_RX)
++    (0x403014, 0x4B050021, 0x4B0100A1, "sub w1,w1,w5 -> sub w1,w5,w1   (raw>zero branch)"),
++    (0x40301C, 0x528FFF04, 0x128FFEE4, "mov w4,#32760 -> mov w4,#-32760"),
++    (0x403030, 0x1A84D294, 0x1A84A294, "csel w20,w20,w4,le -> ge"),
++    (0x403160, 0x4B050021, 0x4B0100A1, "sub w1,w1,w5 -> sub w1,w5,w1   (raw<zero branch)"),
++    (0x403168, 0x128FFEE4, 0x528FFF04, "mov w4,#-32760 -> mov w4,#32760"),
++    (0x40317C, 0x1A84A294, 0x1A84D294, "csel w20,w20,w4,ge -> le"),
++    # trimui_poll_thread_left, X of the left stick (ABS_X)
++    (0x4036E8, 0x4B070000, 0x4B0000E0, "sub w0,w0,w7 -> sub w0,w7,w0   (raw>zero branch)"),
++    (0x4036F0, 0x528FFF04, 0x128FFEE4, "mov w4,#32760 -> mov w4,#-32760"),
++    (0x403704, 0x1A84D000, 0x1A84A000, "csel w0,w0,w4,le -> ge"),
++    (0x403868, 0x4B070000, 0x4B0000E0, "sub w0,w0,w7 -> sub w0,w7,w0   (raw<zero branch)"),
++    (0x403870, 0x128FFEE4, 0x528FFF04, "mov w4,#-32760 -> mov w4,#32760"),
++    (0x403884, 0x1A84A000, 0x1A84D000, "csel w0,w0,w4,ge -> le"),
++)
++# Sanity anchors: the daemon build this script was written for (tsp/tsps, FF patch applied).
++KNOWN_FILE_SIZE = 41144
++
++
++def load_segments(data):
++    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
++        raise ValueError("not a 64-bit little-endian ELF file")
++    if struct.unpack_from("<H", data, 0x12)[0] != 0xB7:
++        raise ValueError("not an aarch64 ELF file")
++    phoff = struct.unpack_from("<Q", data, 0x20)[0]
++    phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
++    segs = []
++    for i in range(phnum):
++        ptype, _flags, off, va, _pa, filesz, _memsz, _align = struct.unpack_from(
++            "<IIQQQQQQ", data, phoff + i * phentsize)
++        if ptype == 1:
++            segs.append((va, off, filesz))
++    return segs
++
++
++def file_offset(segs, addr):
++    for va, off, filesz in segs:
++        if va <= addr < va + filesz:
++            return addr - va + off
++    raise ValueError("address 0x%x is not in a loadable segment" % addr)
++
++
++def classify(data):
++    """Return 'original', 'patched' or 'unknown' for every site."""
++    segs = load_segments(data)
++    states = set()
++    for addr, orig, new, _what in SITES:
++        word = struct.unpack_from("<I", data, file_offset(segs, addr))[0]
++        if word == orig:
++            states.add("original")
++        elif word == new:
++            states.add("patched")
++        else:
++            return "unknown"
++    if states == {"original"}:
++        return "original"
++    if states == {"patched"}:
++        return "patched"
++    return "unknown"
++
++
++def patch(data):
++    out = bytearray(data)
++    segs = load_segments(data)
++    for addr, orig, new, _what in SITES:
++        off = file_offset(segs, addr)
++        word = struct.unpack_from("<I", out, off)[0]
++        if word != orig:
++            raise ValueError("site 0x%x is not the expected original (0x%08x)" % (addr, word))
++        struct.pack_into("<I", out, off, new)
++    return bytes(out)
++
++
++def main():
++    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
++    ap.add_argument("file")
++    ap.add_argument("-o", "--output", help="write the patched copy here")
++    ap.add_argument("--check", action="store_true", help="only report original/patched/unknown")
++    args = ap.parse_args()
++
++    with open(args.file, "rb") as fh:
++        data = fh.read()
++    print("file    :", args.file)
++    print("size    :", len(data), "(expected %d)" % KNOWN_FILE_SIZE if len(data) != KNOWN_FILE_SIZE else "")
++    print("md5     :", hashlib.md5(data).hexdigest())
++    state = classify(data)
++    if args.check or not args.output:
++        print(state)
++        return 0 if state in ("original", "patched") else 1
++    if state == "patched":
++        print("already patched; nothing to write")
++        with open(args.output, "wb") as fh:
++            fh.write(data)
++        return 0
++    if state != "original":
++        print("unknown build: this script does not know these bytes; nothing written", file=sys.stderr)
++        return 1
++    patched = patch(data)
++    with open(args.output, "wb") as fh:
++        fh.write(patched)
++    print("patched :", args.output, "md5", hashlib.md5(patched).hexdigest())
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/trimui/app/trimui_inputd b/trimui/app/trimui_inputd
+index 7e44c3343c4651bebc059678f8bbb73320c838e3..eec0542b7a3389d268168aa20fd14daea3b72bb2 100644
+GIT binary patch
+delta 73
+zcmdmSkZH$3rVSznYzr9}y&F{~rx_}3wlPp)gzz;cOBpC_?l4SXWqZKD0FuwMP}(eD
+T9>ECVYfOG;rnGs2g+>MdO$8Rg
+
+delta 73
+zcmdmSkZH$3rVSznY>Eu5-i<1g(+rh1+Zd=YLiie!r3{odcNiwHvN15QgXHrplr{^P
+TM=(P88k66dDQ%u$p^*Uq@Prf>
+
+-- 
+2.43.0
+
