@@ -8,28 +8,39 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Check JukaMix for updates
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           REPO=vieirapedros/CrossMix-OS_PRSV
+          TITLE="JukaMix has new commits - sync needed"
           UPSTREAM_HEAD=$(curl -s https://api.github.com/repos/jukaLang/JukaCrossMix-OS/commits/main | jq -r '.sha')
           LOCAL_HEAD=$(curl -s https://api.github.com/repos/$REPO/commits/main | jq -r '.sha')
-          if [ "$UPSTREAM_HEAD" = "$LOCAL_HEAD" ]; then
-            echo "JukaMix and local main are in sync."
-            exit 0
-          fi
+          # Open issue from an earlier run, if any (issues may be disabled, which leaves this empty).
+          EXISTING=$(gh issue list -R "$REPO" --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" 2>/dev/null | head -n 1)
           # Local main carries its own commits, so a SHA mismatch alone does not mean
           # JukaMix has anything new. Count only the JukaMix commits missing from local main.
-          MISSING=$(gh api "repos/$REPO/compare/$UPSTREAM_HEAD...$LOCAL_HEAD" --jq '.behind_by' 2>/dev/null || echo unknown)
+          MISSING=0
+          if [ "$UPSTREAM_HEAD" != "$LOCAL_HEAD" ]; then
+            MISSING=$(gh api "repos/$REPO/compare/$UPSTREAM_HEAD...$LOCAL_HEAD" --jq '.behind_by' 2>/dev/null || echo unknown)
+          fi
           if [ "$MISSING" = "0" ]; then
-            echo "No JukaMix commits missing from local main (local main only has its own commits)."
+            echo "JukaMix has no commits missing from local main."
+            if [ -n "$EXISTING" ]; then
+              gh issue close "$EXISTING" -R "$REPO" -c "Local main now includes all JukaMix commits." || echo "::warning::Could not close issue #$EXISTING."
+            fi
             exit 0
           fi
           BODY="JukaMix main is at $UPSTREAM_HEAD, local main is at $LOCAL_HEAD. JukaMix commits missing locally: $MISSING.\n\nCompare: https://github.com/jukaLang/JukaCrossMix-OS/compare/$LOCAL_HEAD...$UPSTREAM_HEAD"
-          # Issues are disabled on this fork, so creating the issue can fail. Warn instead of failing the job.
-          if ! gh issue create -R "$REPO" -t "JukaMix has new commits - sync needed" -b "$BODY"; then
+          if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" -R "$REPO" -b "$BODY" || echo "::warning::Could not update issue #$EXISTING."
+            echo "Updated open issue #$EXISTING."
+          elif ! gh issue create -R "$REPO" -t "$TITLE" -b "$BODY"; then
+            # Issues can be disabled on this fork. Warn instead of failing the job.
             echo "::warning::JukaMix has $MISSING commit(s) missing from local main, but the issue could not be created (issues may be disabled)."
             echo "JukaMix has $MISSING commit(s) missing from local main (JukaMix main: $UPSTREAM_HEAD)." >> "$GITHUB_STEP_SUMMARY"
           fi
