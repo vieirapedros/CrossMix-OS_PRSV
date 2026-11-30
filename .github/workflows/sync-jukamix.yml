@@ -13,13 +13,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          REPO=vieirapedros/CrossMix-OS_PRSV
           UPSTREAM_HEAD=$(curl -s https://api.github.com/repos/jukaLang/JukaCrossMix-OS/commits/main | jq -r '.sha')
-          LOCAL_HEAD=$(curl -s https://api.github.com/repos/vieirapedros/CrossMix-OS_PRSV/commits/main | jq -r '.sha')
-          if [ "$UPSTREAM_HEAD" != "$LOCAL_HEAD" ]; then
-            gh issue create \
-              -R vieirapedros/CrossMix-OS_PRSV \
-              -t "JukaMix has new commits - sync needed" \
-              -b "JukaMix main is at $UPSTREAM_HEAD, local main is at $LOCAL_HEAD.\n\nCompare: https://github.com/jukaLang/JukaCrossMix-OS/compare/$LOCAL_HEAD...$UPSTREAM_HEAD"
-          else
+          LOCAL_HEAD=$(curl -s https://api.github.com/repos/$REPO/commits/main | jq -r '.sha')
+          if [ "$UPSTREAM_HEAD" = "$LOCAL_HEAD" ]; then
             echo "JukaMix and local main are in sync."
+            exit 0
+          fi
+          # Local main carries its own commits, so a SHA mismatch alone does not mean
+          # JukaMix has anything new. Count only the JukaMix commits missing from local main.
+          MISSING=$(gh api "repos/$REPO/compare/$UPSTREAM_HEAD...$LOCAL_HEAD" --jq '.behind_by' 2>/dev/null || echo unknown)
+          if [ "$MISSING" = "0" ]; then
+            echo "No JukaMix commits missing from local main (local main only has its own commits)."
+            exit 0
+          fi
+          BODY="JukaMix main is at $UPSTREAM_HEAD, local main is at $LOCAL_HEAD. JukaMix commits missing locally: $MISSING.\n\nCompare: https://github.com/jukaLang/JukaCrossMix-OS/compare/$LOCAL_HEAD...$UPSTREAM_HEAD"
+          # Issues are disabled on this fork, so creating the issue can fail. Warn instead of failing the job.
+          if ! gh issue create -R "$REPO" -t "JukaMix has new commits - sync needed" -b "$BODY"; then
+            echo "::warning::JukaMix has $MISSING commit(s) missing from local main, but the issue could not be created (issues may be disabled)."
+            echo "JukaMix has $MISSING commit(s) missing from local main (JukaMix main: $UPSTREAM_HEAD)." >> "$GITHUB_STEP_SUMMARY"
           fi
