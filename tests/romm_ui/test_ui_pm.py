@@ -84,6 +84,13 @@ else:
     lt.convert("RGB").save(os.path.join(OUT, "list_long_title.png"))
     check("título longo na lista não estoura a tela", lt.size == (1280, 720))
 
+# ---- procura a libSDL2 (PySDL2 precisa de UM diretorio)
+import tempfile as _tf
+_d1, _d2 = _tf.mkdtemp(), _tf.mkdtemp()
+open(os.path.join(_d2, "libSDL2-2.0.so.0"), "w").close()
+check("acha a SDL2 no segundo diretorio", ui_pm.find_sdl_dir([_d1, _d2]) == _d2)
+check("sem SDL2 devolve None", ui_pm.find_sdl_dir([_d1]) is None)
+
 # ---- erros que devem cair no selector (código 1), sem abrir janela
 rc = ui_pm.main(["--title-file", "/nonexistent", "--items-file", "/nonexistent", "--font", FONT])
 check("arquivo faltando devolve erro (1)", rc == ui_pm.EXIT_ERROR, str(rc))

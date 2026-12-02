@@ -340,6 +340,16 @@ def run_window(title, items, sel, font_path):
         sdl2.SDL_Quit()
 
 
+def find_sdl_dir(candidates):
+    """Primeiro diretorio que tem a libSDL2 (libSDL2-2.0.so*). None se nenhum tiver."""
+    import glob
+
+    for d in candidates:
+        if glob.glob(os.path.join(d, "libSDL2-2.0.so*")):
+            return d
+    return None
+
+
 # ----------------------------------------------------------------- entrada
 def _arg(argv, name, default=None):
     if name in argv:
@@ -353,8 +363,12 @@ def main(argv):
     lib = _arg(argv, "--lib")
     if lib:
         sys.path.insert(0, lib)
-        dll = os.environ.get("PYSDL2_DLL_PATH", "/usr/trimui/lib:/usr/lib:/mnt/SDCARD/System/lib")
-        os.environ.setdefault("PYSDL2_DLL_PATH", dll)
+    if not os.environ.get("PYSDL2_DLL_PATH"):
+        # PySDL2 aceita UM diretorio (nao uma lista). O PortMaster usa /usr/lib; o firmware
+        # tambem pode trazer a SDL2 em /usr/trimui/lib.
+        d = find_sdl_dir(["/usr/lib", "/usr/trimui/lib", "/mnt/SDCARD/System/lib"])
+        if d:
+            os.environ["PYSDL2_DLL_PATH"] = d
     title_file, items_file = _arg(argv, "--title-file"), _arg(argv, "--items-file")
     font = _arg(argv, "--font")
     sel = int(_arg(argv, "--sel", "0") or 0)
