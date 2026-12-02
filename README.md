@@ -3,21 +3,24 @@
 
 Smart Pro · Smart Pro S · Brick · Brick Pro — auto-detected, auto-tuned.
 
-[![Latest Release](https://img.shields.io/github/v/release/jukaLang/JukaMix-OS?style=for-the-badge&color=6c5ce7)](https://github.com/jukaLang/JukaMix-OS/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/jukaLang/JukaMix-OS/total?style=for-the-badge&color=00b894)](https://github.com/jukaLang/JukaMix-OS/releases)
-[![License](https://img.shields.io/github/license/jukaLang/JukaMix-OS?style=for-the-badge)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/jukaLang/JukaCrossMix-OS?style=for-the-badge&color=6c5ce7)](https://github.com/jukaLang/JukaCrossMix-OS/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/jukaLang/JukaCrossMix-OS/total?style=for-the-badge&color=00b894)](https://github.com/jukaLang/JukaCrossMix-OS/releases)
+[![License](https://img.shields.io/github/license/jukaLang/JukaCrossMix-OS?style=for-the-badge)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/R9qgJjh5jG)
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/JukaLang)
-[![Stars](https://img.shields.io/github/stars/jukaLang/JukaMix-OS?style=for-the-badge&color=fdcb6e)](https://github.com/jukaLang/JukaMix-OS/stargazers)
+[![Stars](https://img.shields.io/github/stars/jukaLang/JukaCrossMix-OS?style=for-the-badge&color=fdcb6e)](https://github.com/jukaLang/JukaCrossMix-OS/stargazers)
 
-**[⬇️ Download](https://github.com/jukaLang/JukaMix-OS/releases/latest)** ·
-**[📖 Docs](https://github.com/jukaLang/JukaMix-OS/wiki)** ·
+**[⬇️ Download](https://github.com/jukaLang/JukaCrossMix-OS/releases/latest)** ·
+**[📖 Docs](https://github.com/jukaLang/JukaCrossMix-OS/wiki)** ·
 **[💬 Discord](https://discord.gg/R9qgJjh5jG)** ·
 **[🎨 Themes](Themes/)**
 
 </div>
 
 ---
+
+> **Personal fork** of JukaMix OS for the TrimUI Smart Pro, based on upstream commit `d5102fab`.
+> Everything else in this README comes from JukaMix.
 
 ## Why JukaMix?
 
@@ -29,32 +32,10 @@ updated emulators, and additional apps. It's completely free and open source.
 | **Every TrimUI handheld** | Smart Pro, Smart Pro S and Brick from one image — performance profiles, emulator tuning and PortMaster setup adapt automatically to the running device |
 | **Backed-up updates** | The installer backs up the files it replaces and checks free space before it runs — your ROMs, BIOS files, saves and themes live outside the image, so an update never overwrites them |
 | **Protected user data** | ROMs, BIOS, saves, states, screenshots and themes are on protected paths — the updater refuses to modify them |
-| **No computer needed** | Wi-Fi → Control Center → System Update. A background checker toasts you when a release lands |
+| **No computer needed** | Update over Wi-Fi from **Apps → OTA-update** |
 | **Verifiable downloads** | Every release publishes `SHA256SUMS.txt` next to the image, so an update can be checksum-verified before it is installed |
 | **Self-healing PortMaster** | Missing, broken, or copied without exec bits? It repairs itself on launch |
 | **Built for creators** | Themes, icon packs, backgrounds, "Best" templates and automatic overlays |
-| **Python & Go support** | Run Python scripts and compile Go programs directly on device |
-
----
-
-## Development Tools
-
-JukaMix OS includes built-in development tools for scripting and programming:
-
-### Python Support
-- **Python 3.11** runtime for running `.py` scripts
-- **pip** package manager for installing libraries
-- **Apps/PythonRunner** — Easy script execution and interactive shell
-
-### Go Compiler
-- **Go 1.22** toolchain for building `.go` programs
-- **go build/run/get** — Full development workflow
-- **Apps/GoCompiler** — Build, run, and manage Go projects
-
-### Buildroot Environment
-- **Full Linux chroot** with modern glibc 2.44
-- **GPU/Audio/Input passthrough** for advanced development
-- **OverlayFS** for persistent package installs
 
 ---
 
@@ -83,7 +64,7 @@ split into three philosophies (the last one on different hardware):
 sleep behavior stay intact); one image covers the Smart Pro, Smart Pro S and Brick with
 per-device CPU/game profiles applied automatically; transactional updates that back up,
 journal and roll back; the updater refuses to touch `Roms/`, `BIOS/`, saves or themes;
-self-healing PortMaster, Python, glibc and the Wi-Fi Control Center; GPL-3.0 open source.
+self-healing PortMaster; GPL-3.0 open source.
 
 **Disadvantages** — TrimUI devices only; it's a layer on the stock firmware, so it inherits
 stock quirks (and a TrimUI firmware update can change behavior underneath it); younger and
@@ -128,9 +109,6 @@ risky pick for a daily driver.
 ## Install
 
 > First time on JukaMix? Start here. Already running it? Skip to [Updating](#updating).
->
-> **📖 Full installation guide:** See [docs/INSTALLATION.md](docs/INSTALLATION.md) for detailed
-> instructions including rootfs setup, package system (.ipk), and troubleshooting.
 
 ### What you need
 
@@ -190,7 +168,7 @@ sudo mkfs.vfat -F 32 /dev/sdX1
 
 ### Step 2 — Download
 
-👉 **[Download latest release](https://github.com/jukaLang/JukaMix-OS/releases/latest)**
+👉 **[Download latest release](https://github.com/jukaLang/JukaCrossMix-OS/releases/latest)**
 
 Grab the `JukaMix_<stamp>.zip` file (e.g. `JukaMix_0821202601.zip`).
 
@@ -328,27 +306,8 @@ After first boot, verify everything works:
 
 ## Updating
 
-Updating is one tap, no computer required:
-
-1. Connect the handheld to Wi-Fi.
-2. Open **Apps → JukaMix Control Center → System Update** (or the standalone **System Update** app).
-3. Confirm the download.
-
-JukaMix resolves the latest GitHub release, downloads the image and applies it in place. The
-installer backs up the files it replaces (system, emulators, apps, RetroArch), checks that the card
-has enough free space first, and restores saves, BIOS files, PortMaster data and settings afterwards.
-ROMs, BIOS files, saves, states, screenshots and themes live outside the image, so an update never
-overwrites them.
-
-<details>
-<summary><b>Offline update (no Wi-Fi)</b></summary>
-
-1. Download the latest `JukaMix_<stamp>.zip` from GitHub Releases on any computer.
-2. Copy it to the **root** of the SD card.
-3. Open **Apps → System Update** and apply it — or just reboot, and the legacy updater picks up
-   the archive from the SD root.
-
-</details>
+Use **Apps → OTA-update** to check for and install a newer release. ROMs, BIOS files, saves,
+states, screenshots and themes are kept outside the image.
 
 ---
 
@@ -386,52 +345,19 @@ and appear in the PORTS tab automatically.
 Drop any port zip into `Apps/PortMaster/PortMaster/autoinstall/` and open the PortMaster app —
 it installs them for you.
 
-<details>
-<summary><b>The <code>jm-portmaster</code> CLI</b></summary>
-
-From the terminal or over SSH:
-
-```bash
-jm-portmaster status    # what is installed, where, and how healthy
-jm-portmaster install   # download + install the latest official release
-jm-portmaster ensure    # install only if missing/broken (no-op when healthy)
-jm-portmaster fix       # repair exec bits, Data/ports, launcher (offline)
-jm-portmaster launch    # ensure, then open the PortMaster GUI
-```
-
-Downloads are checksum-verified against PortMaster's published MD5.
-
-**Offline install:** grab `trimui.portmaster.zip` from the PortMaster-GUI releases page, copy it
-to the SD card, then run:
-
-```bash
-jm-portmaster install --from-zip /mnt/SDCARD/trimui.portmaster.zip
-```
-
-</details>
-
 ---
 
 ## Built-in tools
 
-Python 3.11 ships in the image (`System/bin/python3.11` with Pillow and pip), and
-several utilities are built on top of it. Find them under **Apps → System Tools → TOOLS**:
+Python 3.11 ships in the image (`System/bin/python3.11`). The System Tools menu lists these tools under **Apps → System Tools → TOOLS**:
 
-| Tool | What it does |
-|---|---|
-| **Find Duplicate Roms** | Hashes every ROM per system (size + md5) and stashes exact duplicates into `Data/duplicates/<system>/`. Files are moved, never deleted. |
-| **Test ROM Archives** | Checksum-tests every `.zip` per system and stashes broken archives into `Data/archives-corrupt/<system>/`. Also moved, never deleted. |
-| **Optimize Boxart Images** | Shrinks boxart in `Imgs/` down to 512 px with Pillow and re-saves optimized; only overwrites when the result is smaller. |
-| **M3U Playlist Generator** | Creates multi-disc playlists from `(Disc 1)`/`[Disc 2]`-style files in `Roms/`. |
+- CPU - Max, CUE - Generator, Check SD card filesystem, Dot Files Cleaner, FW Settings Save-Load
+- Favorites - Fix No Emus, Favorites - Sort, M3U - Playlist Generator, PortMaster - Repair
+- PortMaster - Runtimes Check, System Logs - Collect, System Logs - Verify, UDISK - Format
 
 Add your own Python tools the same way: a script in `System/usr/trimui/scripts/` plus a launcher
 in `Apps/SystemTools/Menu/TOOLS/` that calls `python3.11` (see the existing entries for the
 `LD_LIBRARY_PATH`/`PATH` setup and the `TOTAL_*=` output convention the UI parses).
-
-**Recent-glibc software:** the image bundles glibc **2.44** in `System/lib/glibc/` (loader + core
-libs), so anything built against a newer glibc than the firmware ships still runs. Use the
-`jm-glibc` wrapper — `jm-glibc /path/to/binary [args…]` — which invokes the bundled loader
-directly; update the runtime from the Debian `libc6` package (see `System/lib/glibc/README.md`).
 
 ---
 
@@ -502,7 +428,6 @@ JukaMix is built for creators. Everything below is drop-in — no rebuild requir
 | `Best/` | Curated game-collection templates |
 
 Made something good? Open a PR — community themes and icon packs are very welcome.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the format spec and submission process.
 
 Best pack folders must not contain spaces — the on-device name comes from the pack's
 `config.json` `label`, not the folder name (see `Best/FreeGamesCollection/`).
@@ -526,9 +451,6 @@ Best pack folders must not contain spaces — the on-device name comes from the 
 | **Half of a stick dead / stick drifts** | Same menu → **Clear calibration**, then recalibrate (Settings → System → Calibrate Joystick) |
 | **Device won't boot** | Remove SD card → reformat FAT32 → re-extract archive |
 
-> **📖 Full troubleshooting guide:** See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
-> for detailed solutions to common issues.
-
 ---
 
 ## Repository layout
@@ -538,9 +460,7 @@ A few boundaries are worth knowing before you poke around:
 | Path | What it is |
 |---|---|
 | `System/bin/`, `System/lib/` | Prebuilt runtime payload shipped in the image: third-party binaries (`bash`, `curl`, `7zz`, `ffmpeg`, …) and shared libraries, installed at `/mnt/SDCARD/System/bin` and `/mnt/SDCARD/System/lib`. `System/bin` is on `PATH` on-device. |
-| `bin/`, `lib/`, `migrations/`, `config/` | JukaMix's own tooling (`jm-update`, `jm-opkg`, `jm-portmaster`, …). `install.sh` copies these into `System/usr/jukamix/{bin,lib,migrations}` on the device. `/mnt/SDCARD/bin` is added to `PATH` (after `System/bin`, so nothing is shadowed) — `jm-opkg`, `jm-doctor`, etc. are invocable directly. |
 | `scripts/`, `tests/`, `_assets/` | Host-side build and validation tooling — `fetch_cores.sh`, `validate_image.sh`, the off-device test suites and the fetched firmware blobs. **Excluded from the release image**; never needed on the SD card. |
-| `tools/` | Build tooling that **also ships** in the image — JukaHub, System Update and `jukamix-validate` read `/mnt/SDCARD/tools/` on-device. |
 | `Roms/`, `BIOS/`, `Saves/`, `States/`, `Pictures/screenshots/`, `Themes/` | Protected user-data paths — an update never modifies them. The repo tracks only scaffolding (`.gitkeep`) and OS-provided content such as emulator bezels or machine definitions; user files never belong in git. |
 | `RetroArch/default_config.7z` | Built by the release workflow from the image's `retroarch.cfg` and `.retroarch/config/`; the **Reset RetroArch configuration** tool extracts it on device. Never committed. |
 | `trimui/firmwares/` | TrimUI firmware blobs (tracked in git), used by the firmware update/backup flow. |
@@ -550,9 +470,7 @@ A few boundaries are worth knowing before you poke around:
 
 ## Contributing
 
-Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) to get started,
-and [SUPPORT.md](SUPPORT.md) if you need help rather than want to file a bug.
-Join the conversation on [Discord](https://discord.gg/R9qgJjh5jG).
+Issues and pull requests are welcome. Join the conversation on [Discord](https://discord.gg/R9qgJjh5jG).
 
 Shell tooling has off-device tests that need no hardware — they build a simulated device tree
 through the `JUKAMIX_*` overrides and drive the guided stick test from a stub `evtest`:
