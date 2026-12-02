@@ -216,7 +216,8 @@ def draw_frame(title, items, sel, w, h, font_path, rows=None, top=0):
 
 # ----------------------------------------------------------------- janela SDL (so no aparelho)
 # Codigos fixos do SDL2 (evita depender de nomes da biblioteca carregada).
-CB_A, CB_B, CB_X, CB_Y = 0, 1, 2, 3
+# no caminho de controle, o aparelho reporta o botao fisico A como "b" (indice 1) e o B como "a" (0)
+CB_A, CB_B, CB_X, CB_Y = 1, 0, 2, 3
 CB_LSHOULDER, CB_RSHOULDER = 9, 10
 CB_DPAD_UP, CB_DPAD_DOWN, CB_DPAD_LEFT, CB_DPAD_RIGHT = 11, 12, 13, 14
 HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 0x01, 0x02, 0x04, 0x08
@@ -293,6 +294,8 @@ def run_window(title, items, sel, font_path):
                     result = BACK
                 elif t == sdl2.SDL_CONTROLLERBUTTONDOWN:
                     b = ev.cbutton.button
+                    sys.stderr.write("ui_pm: controle %d\n" % b)
+                    sys.stderr.flush()
                     if b == CB_DPAD_UP:
                         step = -1
                     elif b == CB_DPAD_DOWN:
