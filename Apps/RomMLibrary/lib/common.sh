@@ -182,7 +182,44 @@ ui_confirm() { # texto [rotulo-do-sim] -> 0 so se escolher "sim"; B ou "nao" = 1
   [ "$(choice_num "$_uk")" = 2 ]
 }
 
+# Interface no estilo PortMaster (lib/ui_pm.py, PySDL2). cfg "ui": "classic" volta ao selector; qualquer
+# falha (sem python, sem fonte, janela nao abre) cai para o selector e fica registrada no log.
+UI_PM="$APP_DIR/lib/ui_pm.py"
+UI_PM_LIB="$APP_DIR/lib/py"
+UI_PM_FONT="$SDCARD/Apps/PortMaster/PortMaster/themes/hiviz/Inter-Medium.otf"
+PY_BIN="$BIN_DIR/python3.11"
+
+ui_backend() { # -> portmaster | classic
+  case "$(cfg_get ui)" in classic) printf classic ;; *) printf portmaster ;; esac
+}
+
+ui_choose_pm() { # titulo item... -> 0 (imprime o item, ou vazio se voltou); 1 = nao deu: use o selector
+  _pt=$(to_real_nl "$1")
+  shift
+  mkdir -p "$TMPD" 2>/dev/null
+  printf '%s' "$_pt" >"$TMPD/pm_title"
+  printf '%s\n' "$@" >"$TMPD/pm_items"
+  "$PY_BIN" "$UI_PM" --lib "$UI_PM_LIB" --title-file "$TMPD/pm_title" --items-file "$TMPD/pm_items" \
+    --font "$UI_PM_FONT" --sel 0 >"$TMPD/pm_out" 2>>"$LOG"
+  _pr=$?
+  case "$_pr" in
+  0)
+    _pi=$(head -n 1 "$TMPD/pm_out")
+    case "$_pi" in '' | *[!0-9]*) log "ui_pm: saida invalida: $_pi"; return 1 ;; esac
+    _pn=$(awk -v i="$_pi" 'NR == i + 1 { print; exit }' "$TMPD/pm_items")
+    if [ -z "$_pn" ]; then log "ui_pm: indice $_pi fora da lista; usando o selector"; return 1; fi
+    printf '%s' "$_pn"
+    return 0
+    ;;
+  2) return 0 ;; # B: voltou (vazio = cancelou, como o selector)
+  *) log "ui_pm: falhou (codigo $_pr); usando o selector"; return 1 ;;
+  esac
+}
+
 ui_choose() { # titulo item... -> imprime o item escolhido, no texto ORIGINAL (UTF-8); vazio = cancelou
+  if [ "$(ui_backend)" = portmaster ] && [ -x "$PY_BIN" ] && [ -f "$UI_PM" ] && [ -f "$UI_PM_FONT" ]; then
+    if ui_choose_pm "$@"; then return 0; fi
+  fi
   _ct=$(to_lit_nl "$(ui_text "$1")")
   shift
   _cconv=0

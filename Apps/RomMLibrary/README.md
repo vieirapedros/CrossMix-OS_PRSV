@@ -64,3 +64,22 @@ Chaves do `config.json` (todas texto): `base_url`, `token`, `username`, `passwor
 ## Desenvolvimento
 
 `bash tests/romm_library/run.sh` roda testes unitários e de ponta a ponta contra um servidor RomM simulado (`tests/romm_library/mock_server.py`) com `selector`, teclado virtual e `infoscreen` simulados. Precisa de `python3`, `jq`, `curl` e `dash`. Isso **não substitui** teste no aparelho.
+
+## Interface PortMaster (padrão)
+
+A lista de plataformas, jogos e avisos usa uma tela própria em PySDL2 (`lib/ui_pm.py`), com o visual do
+PortMaster: fundo escuro, fonte Inter (tema `hiviz` do PortMaster), destaque dourado e rolagem suave.
+Ela precisa de `Apps/PortMaster/PortMaster/themes/hiviz/Inter-Medium.otf` e de `System/bin/python3.11`.
+
+- **Configurações → Interface** (item 11) volta para a tela clássica (`selector`) e vice-versa; a escolha
+  fica em `Data/romm/config.json` como `"ui": "classic"` ou `"ui": "portmaster"`.
+- Se a tela nova não puder abrir (sem python, sem fonte, sem SDL), o app usa o `selector` e registra o
+  motivo em `System/logs/romm_library.log`.
+- Os **avisos** e **confirmações** (até 4 opções e texto longo) também usam a tela nova.
+- A **tela de progresso do download** continua no `infoscreen` do sistema.
+- Controles: D-pad move, A escolhe, B volta, L/R muda de página. Sem controle de jogo reconhecido, o SDL
+  usa o joystick cru (botão 0 = A, botão 1 = B).
+
+Testes sem aparelho: `sh tests/romm_ui/run.sh` (lógica da lista, desenho com a fonte real e o fallback).
+**Não substitui teste no aparelho:** o mapeamento dos botões e a fluidez só são confirmados no Trimui.
+

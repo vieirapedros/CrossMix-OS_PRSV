@@ -305,10 +305,11 @@ screen_settings() {
     if [ -n "$(cfg_get token)" ]; then _ss_login="$L_S_LOGIN_TOKEN"; else _ss_login=$(cfg_get username); fi
     if [ "$(cfg_get insecure)" = 1 ]; then _ss_ins="$L_ON"; else _ss_ins="$L_OFF"; fi
     case "$UI_ENC" in utf8) _ss_enc="UTF-8" ;; latin1) _ss_enc="Latin-1" ;; *) _ss_enc="?" ;; esac
+    if [ "$(ui_backend)" = classic ]; then _ss_ui="$L_UI_CLASSIC"; else _ss_ui="$L_UI_PM"; fi
     _ss_c=$(ui_choose "$L_SETTINGS  ($L_BACK_HINT)" \
       "1. $L_S_SERVER: $_ss_srv" "2. $L_S_LOGIN: $_ss_login" "3. $L_S_TEST" \
       "4. $L_S_PAGE: $PAGE_SIZE" "5. $L_S_LANG: $LANG_UI" "6. $L_S_INSECURE: $_ss_ins" \
-      "7. $L_S_FOLDERS" "8. $L_S_PARTS" "9. $L_S_ENC: $_ss_enc" "10. $L_S_ABOUT")
+      "7. $L_S_FOLDERS" "8. $L_S_PARTS" "9. $L_S_ENC: $_ss_enc" "10. $L_S_ABOUT" "11. $L_S_UI: $_ss_ui")
     case "$(choice_num "$_ss_c")" in
     1) ask_server && settings_test ;;
     2) ask_auth && settings_test ;;
@@ -341,6 +342,9 @@ screen_settings() {
       ;;
     9) calibrate_encoding ;;
     10) screen_about ;;
+    11)
+      if [ "$(ui_backend)" = classic ]; then cfg_set ui portmaster; else cfg_set ui classic; fi
+      ;;
     *) return 0 ;;
     esac
   done
