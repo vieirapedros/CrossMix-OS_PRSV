@@ -1,43 +1,66 @@
 # RomM Library
 
-RomM Library integra o TrimUI Smart Pro com uma instância self-hosted do RomM no seu NAS.
+App da aba **Apps** (JukaMix / CrossMix OS, TrimUI Smart Pro) para **navegar e baixar jogos do seu servidor [RomM](https://romm.app)** direto para as pastas `Roms/` do cartão. Funciona pela rede local ou pelo **Tailscale**.
 
-## Recursos
+## Instalar
 
-- Teste de conexão com RomM.
-- Listagem de plataformas.
-- Busca de ROMs.
-- Download de ROM por ID.
-- Cache local de capa e metadados.
-- Configuração para acesso local, Tailscale ou HTTPS.
+Copie a pasta `Apps/RomMLibrary` para o cartão SD (o zip já vem com o caminho certo: extraia na raiz do cartão, mesclando). Reabra a aba Apps.
 
-## Configuração
+## Primeiro uso
 
-Edite `Apps/RomMLibrary/config.json`:
+1. Ligue o Tailscale (se o RomM estiver na sua tailnet): **System Tools → NETWORK → Tailscale**.
+2. Abra **RomM Library**. O assistente pede:
+   - **Servidor**: `http://100.x.y.z:8080` (IP do Tailscale do NAS) ou `http://nome-do-nas:porta`. O app aceita `http`/`https`, com ou sem `/api` no fim.
+   - **Login**: usuário e senha, ou um **token de API** (RomM → Perfil → *Client API Tokens*; começa com `rmm_`).
+3. Ele testa a conexão e mostra a versão do RomM e quantas plataformas encontrou.
 
-```json
-{
-  "url": "http://SEU-IP-TAILSCALE:3000",
-  "token": "SEU_TOKEN_ROMM",
-  "download_dir": "/mnt/SDCARD/Roms",
-  "cache_dir": "/mnt/SDCARD/Data/romm/cache"
-}
-```
+Dentro do Tailscale o tráfego já é criptografado; `http://` é o jeito mais simples. Se usar `https://` com certificado próprio e der erro, ligue *Aceitar certificado HTTPS inválido* nas Configurações.
 
-Use um token RomM dedicado, com permissões somente de leitura quando possível.
+## Usando
 
-## Uso
+- **Explorar plataformas** → escolha a plataforma → lista paginada (A–Z). No topo: `[ Buscar... ]` (dentro da plataforma) e `[ Ir para a letra... ]`.
+- **Buscar jogo** no menu principal procura em todas as plataformas.
+- `* ` na frente do nome = o jogo já está no cartão.
+- Escolha o jogo → **Baixar para o cartão SD**. Aparece o progresso; **B para** e o download pode ser **retomado** depois (basta baixar de novo).
+- Terminando, o app apaga o cache da lista da pasta (`*_cache*.db`); se o jogo não aparecer, reinicie o MainUI.
+- **Excluir do cartão SD**: na tela de um jogo que já está no cartão aparece essa opção (útil para ROM quebrada ou que não abre). Pede confirmação (A: sim, B: não) e mostra o que será apagado. Só apaga o que o app baixou; **saves e estados de jogo não são apagados**. Também limpa restos de download desse jogo e o cache da lista (`*_cache*.db`), para ele sumir da lista do emulador.
 
-Abra **Apps > RomM Library** no Smart Pro.
+### Para qual pasta vai?
 
-Para testar pela linha de comando:
+O app conhece as plataformas comuns (GBA→`Roms/GBA`, SNES→`Roms/SFC`, Mega Drive→`Roms/MD`, PlayStation→`Roms/PS`…; tabela em `data/platform_map.tsv`). Para as que não conhece (ex.: *Arcade*, *GameCube*) ele **pergunta uma vez** e lembra. *Configurações → Esquecer pastas lembradas* zera isso. Obs.: no CrossMix `Roms/NGC` é Neo Geo Pocket Color, não GameCube.
 
-```sh
-/mnt/SDCARD/Apps/RomMLibrary/romm.sh
-```
+Jogos de vários arquivos (ex.: PS1 `.cue` + `.bin`) chegam em ZIP e são extraídos para a pasta. ROMs que já são um `.zip` (arcade) ficam intactas. Caracteres que o cartão FAT/exFAT não aceita (`: * ? " < > | / \`) viram `_` no nome do arquivo.
 
-## Segurança
+## Arquivos
 
-- Prefira Tailscale para acesso remoto.
-- Não exponha o RomM diretamente à internet sem HTTPS e autenticação.
-- Não versione tokens reais neste repositório.
+| O quê | Onde |
+|---|---|
+| Lista de arquivos de cada jogo baixado | `Data/romm/dl/<id>.lst` (linhas `pasta<TAB>item`); é o que a opção Excluir usa |
+| Config (URL, login, token, pastas lembradas) | `Data/romm/config.json` — **texto puro, não versione** (já está no `.gitignore`) |
+| Log | `System/logs/romm_library.log` (nunca contém senha/token) |
+| Exemplo de config | `Apps/RomMLibrary/config.example.json` |
+
+Chaves do `config.json` (todas texto): `base_url`, `token`, `username`, `password`, `page_size` (5–100), `lang` (`pt`/`en`), `ui_encoding` (`latin1`/`utf8`: como o `selector` desenha acentos; o app pergunta na primeira abertura e *Configurações → Acentos na tela* refaz), `insecure` (`1` aceita certificado inválido), `font_size` (opcional, tamanho de fonte das listas).
+
+## Se algo der errado
+
+| Sintoma | O que fazer |
+|---|---|
+| O app não abre | Veja `System/logs/romm_library.log`: a 1ª linha (`launch.sh iniciou`) mostra se o script chegou a rodar. |
+| "Não encontrei o servidor" | O nome (MagicDNS) não resolve no aparelho. Use o IP `100.x.y.z`. O app também tenta resolver o nome pelo próprio Tailscale. |
+| "Não consegui conectar" | Servidor desligado, porta errada, ou Tailscale parado (o app avisa o estado do Tailscale). |
+| "Login recusado" | Usuário/senha ou token errados. O app tenta também o login OAuth caso o Basic seja recusado. |
+| Download parou / caiu | Baixe o mesmo jogo de novo: continua de onde parou. *Configurações → Apagar downloads incompletos* limpa restos. |
+| Jogo baixado não aparece com "Excluir" | O app só sabe excluir o que baixou: cada download grava a lista de arquivos em `Data/romm/dl/<id>.lst`. Jogos de **arquivo único** baixados antes dessa lista existir são reconhecidos pelo nome; jogos de **vários arquivos** (ZIP) baixados antes dela não: baixe-o de novo uma vez (sobrescreve) e a opção passa a aparecer. |
+| "Sem espaço livre" | O app confere o espaço antes (e dobra a conta para jogos extraídos de ZIP). |
+| Acento errado ou quadradinhos no texto | O progresso do download usa o `infoscreen` do sistema, que só desenha **uma linha** em Latin-1: o app mostra `título... - 45% ... - B: parar`, cortando o título com `...`. Avisos e confirmações usam o `selector` (vários parágrafos). Se os acentos saírem tortos, vá em *Configurações → Acentos na tela* e escolha a linha que aparece certa (grava `ui_encoding`). Caracteres que a fonte não tem viram ASCII ou `?` (`lib/screentext.awk`, `data/latin1.tsv`). Se ainda aparecer algo estranho, tire uma foto da tela. |
+
+## Limitações
+
+- Endereços IPv6 literais não são suportados.
+- Os arquivos não são verificados por hash: o app só confere o tamanho esperado.
+- Feito para a API do RomM 4.x. Se uma rota de download não existir na sua versão, o app tenta as outras duas conhecidas.
+
+## Desenvolvimento
+
+`bash tests/romm_library/run.sh` roda testes unitários e de ponta a ponta contra um servidor RomM simulado (`tests/romm_library/mock_server.py`) com `selector`, teclado virtual e `infoscreen` simulados. Precisa de `python3`, `jq`, `curl` e `dash`. Isso **não substitui** teste no aparelho.

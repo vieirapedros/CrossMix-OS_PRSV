@@ -115,6 +115,15 @@ info_screen() {
     [ -x "$SCRIPTS_DIR/infoscreen.sh" ] && "$SCRIPTS_DIR/infoscreen.sh" "$@"
     return 0
 }
+# Questions go through selector (the menu the RomM app uses), not shellect.sh:
+# shellect printed nothing when the frontend ran these scripts, so no question
+# ever showed. Prints the chosen item; nothing when cancelled or selector is missing.
+pick() { # title item...
+    _pt=$1
+    shift
+    [ -f "$SDCARD/System/bin/selector" ] || return 0
+    "$SDCARD/System/bin/selector" -t "$_pt" -c "$@" 2>/dev/null | sed -n 's/^.*You selected: //p' | head -n 1
+}
 
 device_code() {
     if [ -r "$ETC/trimui_device.txt" ]; then
@@ -893,7 +902,7 @@ cmd_flip_on() { # [l|r|both|lr]
         return 0
     fi
     say "Start a game through RetroArch; if the direction is now correct, keep it."
-    info_screen -m "Horizontal axis inverted for RetroArch.\nRevert any time from System Tools > CONTROLS." -t 3
+    info_screen -m "Horizontal axis inverted for RetroArch. Revert in System Tools > CONTROLS." -t 3
     return 0
 }
 
@@ -1260,7 +1269,7 @@ stick_test() { # side seconds
     hc=$(stick_h_codes "$side")
     vc=$(stick_v_codes "$side")
 
-    info_screen -m "Analog stick test\nHold the $name stick fully LEFT" -t "$step"
+    info_screen -m "Analog stick test: hold the $name stick fully LEFT" -t "$step"
     hl_list=$(sample_codes "$hc" "$step")
     info_screen -m "Now hold the $name stick fully RIGHT" -t "$step"
     hr_list=$(sample_codes "$hc" "$step")
@@ -1378,12 +1387,7 @@ cmd_test() { # [seconds-per-step]
         say "    every game behind the daemon sees it reversed - while the firmware"
         say "    calibration screen, which only proves the range, still looks fine."
         if [ "$ASSUME_YES" -ne 1 ]; then
-            answer=""
-            if [ -x "$SCRIPTS_DIR/shellect.sh" ]; then
-                answer=$(printf 'No\nYes\n' | "$SCRIPTS_DIR/shellect.sh" \
-                    -t "Invert the horizontal axis for RetroArch games?" \
-                    -b "Reversible - System Tools > CONTROLS > Analog sticks > Undo mirror fix." 2>/dev/null)
-            fi
+            answer=$(pick "Invert horizontal axis for RetroArch? Undo in CONTROLS." No Yes)
             case "$answer" in
             Yes*)
                 # Apply per stick with the code it really reports, so pads that
@@ -1490,12 +1494,7 @@ cmd_reset() {
         return 0
     fi
     if [ "$ASSUME_YES" -ne 1 ]; then
-        answer=""
-        if [ -x "$SCRIPTS_DIR/shellect.sh" ]; then
-            answer=$(printf 'No\nYes\n' | "$SCRIPTS_DIR/shellect.sh" \
-                -t "Clear the analog stick calibration?" \
-                -b "Then recalibrate in Settings > System > Calibrate Joystick." 2>/dev/null)
-        fi
+        answer=$(pick "Clear analog stick calibration? Recalibrate after." No Yes)
         case "$answer" in
         Yes*) : ;;
         *)
@@ -1514,7 +1513,7 @@ cmd_reset() {
         logline "This daemon build has no cal_update trigger - reboot after recalibrating."
     fi
     logline "Done. Recalibrate the sticks (Settings > System > Calibrate Joystick)."
-    info_screen -m "Analog stick calibration cleared.\nRecalibrate in Settings > System > Calibrate Joystick,\nthen reboot." -t 4
+    info_screen -m "Calibration cleared. Recalibrate in Settings, then reboot." -t 4
     return 0
 }
 

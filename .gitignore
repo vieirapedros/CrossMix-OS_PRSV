@@ -1,0 +1,7 @@
+# Configuracao local do RomM Library (URL, usuario, senha ou token): nunca versionar
+Data/romm/
+__pycache__/
+*.pyc
+
+# Marcas do Windows (fluxo alternativo NTFS) que sobram ao copiar arquivos baixados; nunca versionar
+*Zone.Identifier*

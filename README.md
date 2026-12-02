@@ -19,8 +19,44 @@ Smart Pro · Smart Pro S · Brick · Brick Pro — auto-detected, auto-tuned.
 
 ---
 
-> **Personal fork** of JukaMix OS for the TrimUI Smart Pro, based on upstream commit `d5102fab`.
-> Everything else in this README comes from JukaMix.
+## O que este fork adiciona (CrossMix-OS_PRSV)
+
+> Fork pessoal do JukaMix OS para o **Trimui Smart Pro** (fw 1.1.1), baseado no commit upstream
+> `d5102fab`. Só o que está listado aqui difere do JukaMix; **o resto deste README é do JukaMix**
+> e foi deixado intacto para facilitar a sincronização com o upstream.
+
+| O quê | Onde | Resumo |
+|---|---|---|
+| **RomM Library** (app novo) | `Apps/RomMLibrary/` | Navega e baixa jogos do seu servidor [RomM](https://romm.app) (rede local ou Tailscale) direto para `Roms/`. Assistente de primeiro uso, busca, salto por letra, progresso, retomada de download. Guia: [`Apps/RomMLibrary/README.md`](Apps/RomMLibrary/README.md) |
+| **Correções no JukaMix** | `Apps/SystemTools/…`, `System/usr/trimui/scripts/scraper/` | Tailscale/SFTPGo/Syncthing agora realmente param ao desativar (`pkill -x`); ícone do Neo Geo Pocket Color (`NGC`); ids do ScreenScraper para WonderSwan/WSC e Supervision; cancelar o restore em *FW Settings Save-Load* sai limpo |
+| **Correção do travamento do RetroArch** | `trimui/app/trimui_inputd`, `System/resources/tsp_inputd`/`tsps_inputd`, `scripts/inputd-disable-ff.py` | O RetroArch travava no "loading" porque o daemon de entrada do TSP anuncia vibração (force feedback) mas nunca responde ao pedido do SDL. O patch troca 8 instruções para o controle virtual deixar de anunciar FF; o resto do daemon fica igual. Detalhes e limites: seção 8 do registro histórico |
+| **Sonda do RetroArch** | `System/usr/trimui/scripts/ra_probe.sh`, `Apps/RetroArch/launch.sh` | Ao abrir Apps → RetroArch, anota em `System/logs/ra_probe.log` o que o processo está fazendo (estado, CPU por thread, arquivos abertos, E/S e, se travar em vibração, qual dispositivo e quem segura `/dev/uinput`). Não altera o comportamento do RetroArch |
+| **Testes** | `tests/romm_library/`, `tests/jukamix_fixes_test.sh`, `tests/ra_probe_test.sh`, `tests/inputd_noff_test.sh`, `tests/repo_hygiene_test.sh` | `bash tests/romm_library/run.sh` (182 checagens, servidor RomM simulado), `bash tests/jukamix_fixes_test.sh` (35), `bash tests/ra_probe_test.sh` (44), `bash tests/inputd_noff_test.sh` (24, o `inputd_noff` usa `python3`) e `bash tests/repo_hygiene_test.sh` (8, nada de `Zone.Identifier` nem fontes repetidas nos temas). Precisam de `bash` |
+| **Registro histórico** | [`docs/HISTORICO-2026-11-22.md`](docs/HISTORICO-2026-11-22.md), `releases/2026-11-22/` | O que foi feito e por quê, pendências, e os arquivos entregues (zips para o cartão, patches, bundle, `SHA256SUMS.txt`) |
+
+**Instalar este fork no cartão:**
+
+1. Siga a seção [Install](#install) abaixo para o JukaMix (cartão FAT32, extrair na raiz). A imagem
+   do release é grande (~4,4 GB) e sai dividida em volumes `.001`, `.002`…: abra o `.001` com o 7-Zip.
+2. Ligue uma vez e confirme que o JukaMix puro funciona.
+3. Desligue e extraia na raiz do cartão, em qualquer ordem (são independentes):
+   `releases/2026-11-22/RomMLibrary-sdcard.zip`, `releases/2026-11-22/JukaMix-fixes-sdcard.zip`
+   (aceite substituir os 10 arquivos) e `releases/2026-11-22/RetroArch-fix-sdcard.zip` (daemon de
+   entrada corrigido, sonda e `Apps/RetroArch/launch.sh`; **desligue e ligue de novo** depois, o daemon
+   só vale no boot). O `RetroArch-probe-sdcard.zip` da mesma pasta foi substituído por este. Para
+   conferir a integridade, rode `sha256sum -c SHA256SUMS.txt` dentro de `releases/2026-11-22/`.
+4. Ligue, conecte o Wi-Fi, ative o Tailscale (**System Tools → NETWORK → Tailscale**) e abra
+   **Apps → RomM Library**.
+
+**Branches:** `feat/romm-library` (só o app), `fix/jukamix-review` (app + correções) e
+`release/2026-11-22-jukamix-romm` (tudo + registro). Todas partem do JukaMix `d5102fab`, não da `main`.
+
+**Status:** o app RomM Library e os demais ajustes foram testados **somente em simulação**. O RetroArch (Apps → RetroArch) ficava preso
+na tela de loading no aparelho do autor; o log da sonda mostrou a thread principal parada para sempre num
+pedido de vibração ao controle virtual, e o `RetroArch-fix-sdcard.zip` remove esse anúncio do daemon de
+entrada. **Confirmado no aparelho pelo usuário em 2026-11-23**; detalhes na seção 8 do registro histórico.
+
+---
 
 ## Why JukaMix?
 
@@ -380,7 +416,7 @@ Everything below is read from the running system, nothing is hardcoded per model
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Horizontal input flipped in games, fine in the calibration screen | the pad frame reports left/right the other way round (depends on the unit's pad revision), so the analog axis (`ABS_X`) is mirrored while the calibration screen — which only proves the range — still looks right | **System Tools → CONTROLS → Analog Sticks → Direction test**, then **Enable mirror fix** (a reversible swap of RetroArch's `input_player1_*_x_*_axis` bindings) |
+| Horizontal input flipped in games, fine in the calibration screen | the pad frame reports left/right the other way round (depends on the unit's pad revision), so the analog axis (`ABS_X`) is mirrored while the calibration screen — which only proves the range — still looks right | Fixed in the daemon since 2026-11-28 (`System/resources/tsp_inputd`): the X axis of both sticks is negated at the source, so the menus, System Tools and games all see the right direction. Install the current daemon and reboot. Only on an older daemon: **Direction test**, then **Enable mirror fix** (RetroArch only). Do not combine the mirror fix with the current daemon: the value would be inverted twice |
 | One half of a stick does nothing | calibration whose `min`/`max` no longer bracket `zero` — e.g. a `joypad.config` restored from another device or an older firmware | Same menu → **Clear calibration (recalibrate)**, then Settings → System → Calibrate Joystick |
 | Pad buttons/d-pad wrong after moving the SD card between devices | the installed daemon is the old TG5040-only build (or the wrong build for this SoC) | automatic at boot; manual: **Analog Sticks → Reinstall input daemon** or `inputd_switcher.sh verify` |
 | Mirror fix “on” in the menu but games are mirrored again | an OS update, a firmware-settings restore or a RetroArch config reset rewrote `retroarch.cfg` | **Re-apply mirror fix** in the same menu (the boot check usually does it first) |
@@ -447,7 +483,7 @@ Best pack folders must not contain spaces — the on-device name comes from the 
 | **No sound** | Check volume buttons, Settings → Sound |
 | **Wi-Fi won't connect** | Toggle Wi-Fi, reboot, check 2.4GHz network |
 | **Slow performance** | Use Performance Profiles, check game compatibility |
-| **Analog stick left/right flipped in games** | System Tools → CONTROLS → Analog Sticks → **Direction test**, then **Enable mirror fix** |
+| **Analog stick left/right flipped** | Install the current `tsp_inputd` (Smart Pro), copy it to `System/resources` and `trimui/app`, then reboot. Older daemons: see Analog sticks |
 | **Half of a stick dead / stick drifts** | Same menu → **Clear calibration**, then recalibrate (Settings → System → Calibrate Joystick) |
 | **Device won't boot** | Remove SD card → reformat FAT32 → re-extract archive |
 

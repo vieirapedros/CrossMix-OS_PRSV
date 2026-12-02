@@ -3,5 +3,5 @@
 "icon":"icon.png",
 "iconsel":"icon.png",
 "launch":"launch.sh",
-"description":"RomM library and downloads"
+"description":"Browse and download games from your RomM server (works over Tailscale)."
 }
