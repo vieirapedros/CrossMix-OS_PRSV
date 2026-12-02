@@ -97,6 +97,22 @@ check("arquivo faltando devolve erro (1)", rc == ui_pm.EXIT_ERROR, str(rc))
 rc = ui_pm.main(["--title-file", __file__, "--items-file", __file__, "--font", "/nonexistent.otf"])
 check("fonte faltando devolve erro (1)", rc == ui_pm.EXIT_ERROR, str(rc))
 
+
+# regressao: o indice 2 (terceiro item) nao pode ser confundido com "voltar"
+import io as _io, contextlib as _cl
+_orig_run = ui_pm.run_window
+_tf = os.path.join(_d1, "t.txt"); _if = os.path.join(_d1, "i.txt")
+open(_tf, "w", encoding="utf-8").write("T")
+open(_if, "w", encoding="utf-8").write("a\nb\nc\nd\n")
+for _ret, _want_rc, _want_out in ((2, 0, "2\n"), (ui_pm.BACK, ui_pm.EXIT_BACK, ""), (0, 0, "0\n")):
+    ui_pm.run_window = lambda *a, _r=_ret, **k: _r
+    _buf = _io.StringIO()
+    with _cl.redirect_stdout(_buf):
+        _rc = ui_pm.main(["--title-file", _tf, "--items-file", _if, "--font", FONT])
+    check("indice %r: rc=%r saida=%r" % (_ret, _want_rc, _want_out),
+          _rc == _want_rc and _buf.getvalue() == _want_out, "%r %r" % (_rc, _buf.getvalue()))
+ui_pm.run_window = _orig_run
+
 print("frames em " + OUT)
 if FAILS:
     print("%d falha(s)" % len(FAILS))

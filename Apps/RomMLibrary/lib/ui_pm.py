@@ -24,6 +24,8 @@ HINT_LIST = "A  Abrir      B  Voltar      L/R  Página"
 HINT_DIALOG = "A  Escolher      B  Voltar"
 
 EXIT_OK, EXIT_ERROR, EXIT_BACK = 0, 1, 2
+# sentinela interno de "voltar": nao pode colidir com um indice valido (0, 1, 2...)
+BACK = -1
 
 
 # ----------------------------------------------------------------- logica da lista (sem SDL)
@@ -287,7 +289,7 @@ def run_window(title, items, sel, font_path):
                 elif t == sdl2.SDL_JOYHATMOTION and ev.jhat.value == 0:
                     held = 0
                 if t == sdl2.SDL_QUIT:
-                    result = EXIT_BACK
+                    result = BACK
                 elif t == sdl2.SDL_CONTROLLERBUTTONDOWN:
                     b = ev.cbutton.button
                     if b == CB_DPAD_UP:
@@ -299,17 +301,17 @@ def run_window(title, items, sel, font_path):
                     elif b == CB_RSHOULDER:
                         step = lv.rows
                     elif b == CB_A:
-                        result = lv.sel if items else EXIT_BACK
+                        result = lv.sel if items else BACK
                     elif b == CB_B:
-                        result = EXIT_BACK
+                        result = BACK
                 elif t == sdl2.SDL_JOYHATMOTION and not controllers:
                     v = ev.jhat.value
                     step = -1 if v & HAT_UP else 1 if v & HAT_DOWN else 0
                 elif t == sdl2.SDL_JOYBUTTONDOWN and not controllers:
                     if ev.jbutton.button == 0:
-                        result = lv.sel if items else EXIT_BACK
+                        result = lv.sel if items else BACK
                     elif ev.jbutton.button == 1:
-                        result = EXIT_BACK
+                        result = BACK
                 elif t == sdl2.SDL_KEYDOWN:
                     k = ev.key.keysym.sym
                     if k == KEY_UP:
@@ -323,7 +325,7 @@ def run_window(title, items, sel, font_path):
                     elif k == KEY_RETURN and items:
                         result = lv.sel
                     elif k == KEY_ESCAPE:
-                        result = EXIT_BACK
+                        result = BACK
                 if step and result is None:
                     held = step
                     held_since = now
@@ -363,9 +365,10 @@ def main(argv):
     lib = _arg(argv, "--lib")
     if lib:
         sys.path.insert(0, lib)
-    if not os.environ.get("PYSDL2_DLL_PATH"):
-        # PySDL2 aceita UM diretorio (nao uma lista). O PortMaster usa /usr/lib; o firmware
-        # tambem pode trazer a SDL2 em /usr/trimui/lib.
+    # PySDL2 aceita UM diretorio (nao uma lista). Se o ambiente ja traz um valor que nao e um
+    # diretorio com a SDL2 (ex.: lista separada por ":"), ele e trocado pelo diretorio certo.
+    cur = os.environ.get("PYSDL2_DLL_PATH", "")
+    if not cur or ":" in cur or not find_sdl_dir([cur]):
         d = find_sdl_dir(["/usr/lib", "/usr/trimui/lib", "/mnt/SDCARD/System/lib"])
         if d:
             os.environ["PYSDL2_DLL_PATH"] = d
@@ -383,7 +386,7 @@ def main(argv):
     except Exception as exc:  # qualquer falha: o shell usa o selector
         sys.stderr.write("ui_pm: %s\n" % exc)
         return EXIT_ERROR
-    if result == EXIT_BACK:
+    if result == BACK:
         return EXIT_BACK
     sys.stdout.write("%d\n" % result)
     return EXIT_OK
