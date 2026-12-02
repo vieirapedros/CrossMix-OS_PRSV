@@ -391,7 +391,14 @@ def main(argv):
         return EXIT_ERROR
     if result == BACK:
         return EXIT_BACK
-    sys.stdout.write("%d\n" % result)
+    # o indice vai para um arquivo (--out-file), nao para a saida padrao: o terminal do
+    # aparelho escreve sequencias de controle ([?25l...) na saida padrao e poluiam o resultado
+    out_file = _arg(argv, "--out-file")
+    if out_file:
+        with open(out_file, "w", encoding="utf-8") as fh:
+            fh.write("%d\n" % result)
+    else:
+        sys.stdout.write("%d\n" % result)
     return EXIT_OK
 
 

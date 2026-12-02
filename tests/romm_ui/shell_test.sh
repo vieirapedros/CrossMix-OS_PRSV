@@ -32,7 +32,7 @@ run_case() { # nome, codigo-do-python-falso, saida-do-python-falso
 }
 
 # 1. python escolhe o indice 1 (item "b")
-OUT=$(run_case pm-ok 0 'echo 1; exit 0')
+OUT=$(run_case pm-ok 0 'for last in "$@"; do :; done; printf 1 >"$last"; exit 0')
 [ "$OUT" = "b" ] && ok "PortMaster devolve o item escolhido" || bad "PortMaster devolve o item escolhido" "$OUT"
 
 # 2. python: B (codigo 2) -> cancelado, vazio, sem selector

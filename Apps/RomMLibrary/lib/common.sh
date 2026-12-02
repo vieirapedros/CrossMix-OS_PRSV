@@ -199,12 +199,13 @@ ui_choose_pm() { # titulo item... -> 0 (imprime o item, ou vazio se voltou); 1 =
   mkdir -p "$TMPD" 2>/dev/null
   printf '%s' "$_pt" >"$TMPD/pm_title"
   printf '%s\n' "$@" >"$TMPD/pm_items"
+  rm -f "$TMPD/pm_out"
   "$PY_BIN" "$UI_PM" --lib "$UI_PM_LIB" --title-file "$TMPD/pm_title" --items-file "$TMPD/pm_items" \
-    --font "$UI_PM_FONT" --sel 0 >"$TMPD/pm_out" 2>>"$LOG"
+    --font "$UI_PM_FONT" --sel 0 --out-file "$TMPD/pm_out" >/dev/null 2>>"$LOG"
   _pr=$?
   case "$_pr" in
   0)
-    _pi=$(head -n 1 "$TMPD/pm_out")
+    _pi=$(head -n 1 "$TMPD/pm_out" 2>/dev/null)
     case "$_pi" in '' | *[!0-9]*) log "ui_pm: saida invalida: $_pi"; return 1 ;; esac
     _pn=$(awk -v i="$_pi" 'NR == i + 1 { print; exit }' "$TMPD/pm_items")
     if [ -z "$_pn" ]; then log "ui_pm: indice $_pi fora da lista; usando o selector"; return 1; fi
