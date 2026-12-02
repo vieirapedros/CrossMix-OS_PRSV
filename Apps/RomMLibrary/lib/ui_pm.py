@@ -221,7 +221,7 @@ CB_LSHOULDER, CB_RSHOULDER = 9, 10
 CB_DPAD_UP, CB_DPAD_DOWN, CB_DPAD_LEFT, CB_DPAD_RIGHT = 11, 12, 13, 14
 HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 0x01, 0x02, 0x04, 0x08
 KEY_RETURN, KEY_ESCAPE = 13, 27
-JOY_A, JOY_B = 1, 0  # botoes crus (sem controle mapeado) do Trimui: 305=A, 304=B
+JOY_A, JOY_B = 0, 1  # botoes crus (sem controle mapeado): indice 0 = A, 1 = B
 KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT = 1073741906, 1073741905, 1073741904, 1073741903
 KEY_PAGEUP, KEY_PAGEDOWN = 1073741899, 1073741902
 REPEAT_DELAY, REPEAT_EVERY = 0.40, 0.11
@@ -309,8 +309,6 @@ def run_window(title, items, sel, font_path):
                     v = ev.jhat.value
                     step = -1 if v & HAT_UP else 1 if v & HAT_DOWN else 0
                 elif t == sdl2.SDL_JOYBUTTONDOWN and not controllers:
-                    # sem mapeamento de controle o SDL usa o indice do botao cru. No Trimui o
-                    # firmware (getkey.sh) chama 305 de A e 304 de B: 305 aparece como indice 1.
                     if ev.jbutton.button == JOY_A:
                         result = lv.sel if items else BACK
                     elif ev.jbutton.button == JOY_B:
